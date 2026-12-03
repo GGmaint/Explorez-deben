@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e51b23">
+<meta name="description" content="Explorer Deben : recherche et lecture de vidéos">
+<title>Explorer Deben</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101114;color:#fff;font-family:Arial,sans-serif}
+header{background:#e51b23;padding:16px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:20px;font-weight:bold}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px}
+.red{background:#e51b23;color:white}
+.search{display:flex;padding:12px;gap:7px;background:#191a1f}
+.search input{flex:1;min-width:0;padding:12px;border:0;border-radius:8px;background:#303139;color:white}
+nav{display:flex;overflow-x:auto;gap:8px;padding:12px;background:#191a1f}
+nav button{background:#303139;color:white;white-space:nowrap;border-radius:20px}
+nav button.active{background:#e51b23}
+h2{font-size:18px;margin:18px 14px 10px}
+.page{display:none;padding-bottom:90px}
+.page.active{display:block}
+#results{padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:#202127;border-radius:10px;overflow:hidden}
+.thumb{height:110px;background:#30323a;display:flex;align-items:center;justify-content:center;font-size:38px}
+.info{padding:10px}
+.info h3{font-size:14px;line-height:1.4;margin:0 0 8px}
+.info p,.small{font-size:12px;color:#aaa;line-height:1.5}
+.card button{width:100%;margin-top:8px}
+.panel{background:#202127;border-radius:12px;padding:15px;margin:14px}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:#202127;display:flex;justify-content:space-around;padding:10px 3px;border-top:1px solid #393a40}
+.bottom button{background:none;color:white;font-size:12px}
+.bottom span{display:block;font-size:20px;margin-bottom:4px}
+video{width:100%;background:#000;border-radius:10px;max-height:55vh}
+#player{padding:12px}
+.action{display:flex;gap:8px;margin-top:12px}
+.action button{flex:1}
+.empty{padding:25px;text-align:center;color:#aaa}
+.install{display:none}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">▶ EXPLORER DEBEN</div>
+ <button class="install red" id="installBtn">Installer</button>
+</header>
+
+<div class="search">
+ <input id="query" placeholder="Rechercher une vidéo...">
+ <button class="red" onclick="searchVideos()">Chercher</button>
+</div>
+
+<nav id="categories">
+ <button class="active" onclick="category('popular',this)">Populaires</button>
+ <button onclick="category('animation',this)">Animation</button>
+ <button onclick="category('education',this)">Éducation</button>
+ <button onclick="category('music',this)">Musique</button>
+ <button onclick="category('nature',this)">Nature</button>
+ <button onclick="category('documentary',this)">Documentaires</button>
+ <button onclick="category('comedy',this)">Comédie</button>
+</nav>
+
+<main>
+<section id="home" class="page active">
+ <h2 id="heading">Vidéos populaires</h2>
+ <div id="results"><div class="empty">Chargement...</div></div>
+ <div class="panel">
+  <b>Autres plateformes</b>
+  <p class="small">Les boutons ouvrent les recherches officielles des plateformes.</p>
+  <button class="red" onclick="externalSearch('youtube')">YouTube</button>
+  <button class="red" onclick="externalSearch('dailymotion')">Dailymotion</button>
+  <button class="red" onclick="externalSearch('vimeo')">Vimeo</button>
+ </div>
+</section>
+
+<section id="watch" class="page">
+ <h2 id="videoTitle">Lecture vidéo</h2>
+ <div id="player">
+  <video id="video" controls playsinline></video>
+  <div class="action">
+   <button class="red" onclick="downloadCurrent()">Télécharger</button>
+   <button class="red" onclick="showPage('home')">Retour</button>
+  </div>
+  <p id="videoDescription" class="small"></p>
+ </div>
+</section>
+
+<section id="history" class="page">
+ <h2>Historique</h2>
+ <div id="historyList" class="panel">Aucune vidéo consultée.</div>
+</section>
+
+<section id="downloads" class="page">
+ <h2>Téléchargements</h2>
+ <div class="panel">
+  Les fichiers téléchargés se trouvent généralement dans le dossier Téléchargements de ton téléphone. Consulte l'application Fichiers Android.
+ </div>
+</section>
+
+<section id="premium" class="page">
+ <h2>Explorer Deben Premium</h2>
+ <div class="panel">
+  <h3>Abonnement mensuel</h3>
+  <h2>1 000 FCFA / mois</h2>
+  <p class="small">Prix de démonstration. Aucun paiement réel n'est effectué.</p>
+  <button class="red" onclick="premiumDemo()">Découvrir Premium</button>
+  <p id="premiumMessage" class="small"></p>
+  <hr>
+  <h3>Paiement Mobile Money</h3>
+  <p class="small">MTN MoMo et Moov Money pourront être proposés après l'intégration d'un prestataire de paiement et d'un serveur sécurisé.</p>
+  <p class="small">Ne saisis jamais ton code secret Mobile Money dans cette application.</p>
+ </div>
+</section>
+</main>
+
+<div class="bottom">
+ <button onclick="showPage('home')"><span>⌂</span>Accueil</button>
+ <button onclick="showPage('history')"><span>◷</span>Historique</button>
+ <button onclick="showPage('downloads')"><span>⇩</span>Téléchargements</button>
+ <button onclick="showPage('premium')"><span>★</span>Premium</button>
+</div>
+
+<script>
+const API="https://archive.org/advancedsearch.php";
+let currentFile="";
+let currentTitle="";
+let historyItems=JSON.parse(localStorage.getItem("debenHistory")||"[]");
+let installPrompt=null;
+
+function showPage(id){
+ document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ if(id==="history")renderHistory();
+}
+
+function externalSearch(platform){
+ const q=encodeURIComponent(document.getElementById("query").value.trim()||"vidéos populaires");
+ const urls={
+  youtube:"https://www.youtube.com/results?search_query="+q,
+  dailymotion:"https://www.dailymotion.com/search/"+q,
+  vimeo:"https://vimeo.com/search?q="+q
+ };
+ window.open(urls[platform],"_blank");
+}
+
+function category(name,btn){
+ document.querySelectorAll("#categories button").forEach(b=>b.classList.remove("active"));
+ btn.classList.add("active");
+ const terms={
+  popular:"popular videos",
+  animation:"animation cartoons",
+  education:"educational films",
+  music:"music video",
+  nature:"nature documentary",
+  documentary:"documentary film",
+  comedy:"comedy film"
+ };
+ document.getElementById("query").value=terms[name];
+ searchVideos(terms[name]);
+}
+
+async function searchVideos(value){
+ const q=(value||document.getElementById("query").value).trim();
+ if(!q){alert("Écris un mot à rechercher.");return;}
+ showPage("home");
+ document.getElementById("heading").textContent="Résultats : "+q;
+ document.getElementById("results").innerHTML='<div class="empty">Recherche en cours...</div>';
+ try{
+  const params=new URLSearchParams({
+   q:'mediatype:movies AND (title:('+q+') OR description:('+q+'))',
+   fl:"identifier,title,description",
+   rows:"24",
+   page:"1",
+   output:"json",
+   sort:"downloads desc"
+  });
+  const response=await fetch(API+"?"+params);
+  if(!response.ok)throw new Error("Réseau");
+  const data=await response.json();
+  const docs=data.response.docs||[];
+  if(!docs.length){
+   document.getElementById("results").innerHTML='<div class="empty">Aucun résultat. Essaie un autre mot.</div>';
+   return;
+  }
+  renderCards(docs);
+ }catch(e){
+  document.getElementById("results").innerHTML='<div class="empty">Connexion Internet impossible. Réessaie.</div>';
+ }
+}
+
+function renderCards(items){
+ const area=document.getElementById("results");
+ area.innerHTML="";
+ items.forEach(item=>{
+  const title=item.title||item.identifier;
+  const desc=(item.description||"Vidéo disponible sur Internet Archive").toString().replace(/<[^>]*>/g,"").slice(0,130);
+  const card=document.createElement("article");
+  card.className="card";
+  card.innerHTML='<div class="thumb">▶</div><div class="info"><h3></h3><p></p><button class="red">Ouvrir</button></div>';
+  card.querySelector("h3").textContent=title;
+  card.querySelector("p").textContent=desc;
+  card.querySelector("button").onclick=()=>openVideo(item.identifier,title,desc);
+  area.appendChild(card);
+ });
+}
+
+async function openVideo(identifier,title,description){
+ showPage("watch");
+ document.getElementById("videoTitle").textContent=title;
+ const video=document.getElementById("video");
+ video.pause();
+ video.removeAttribute("src");
+ video.load();
+ currentFile="";
+ currentTitle=title;
+ document.getElementById("videoDescription").textContent="Recherche du fichier vidéo...";
+ try{
+  const response=await fetch("https://archive.org/metadata/"+encodeURIComponent(identifier));
+  const data=await response.json();
+  const file=(data.files||[]).find(f=>f.name&&/\.(mp4|webm|ogv)$/i.test(f.name)&&Number(f.size||0)>0);
+  if(!file){
+   document.getElementById("videoDescription").textContent="Aucun fichier vidéo compatible. Consulte la page source.";
+   return;
+  }
+  currentFile="https://archive.org/download/"+encodeURIComponent(identifier)+"/"+file.name.split("/").map(encodeURIComponent).join("/");
+  video.src=currentFile;
+  video.load();
+  document.getElementById("videoDescription").textContent=description;
+  addHistory(title,identifier);
+ }catch(e){
+  document.getElementById("videoDescription").textContent="Erreur de chargement. Vérifie ta connexion.";
+ }
+}
+
+function downloadCurrent(){
+ if(!currentFile){alert("Aucun fichier téléchargeable disponible.");return;}
+ const a=document.createElement("a");
+ a.href=currentFile;
+ a.download="";
+ a.target="_blank";
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+}
+
+function addHistory(title,id){
+ historyItems=historyItems.filter(x=>x.id!==id);
+ historyItems.unshift({title,id,date:new Date().toLocaleString("fr-FR")});
+ historyItems=historyItems.slice(0,50);
+ localStorage.setItem("debenHistory",JSON.stringify(historyItems));
+}
+
+function renderHistory(){
+ const area=document.getElementById("historyList");
+ area.innerHTML="";
+ if(!historyItems.length){area.textContent="Aucune vidéo consultée.";return;}
+ historyItems.forEach(item=>{
+  const div=document.createElement("div");
+  div.style.padding="10px 0";
+  const b=document.createElement("button");
+  b.className="red";
+  b.textContent="Ouvrir";
+  b.onclick=()=>openVideo(item.id,item.title,"Vidéo consultée précédemment");
+  const p=document.createElement("p");
+  p.textContent=item.title+" — "+item.date;
+  div.append(p,b);
+  area.appendChild(div);
+ });
+}
+
+function premiumDemo(){
+ document.getElementById("premiumMessage").textContent=
+ "Démonstration uniquement : aucun paiement réel n'a été effectué.";
+}
+
+window.addEventListener("beforeinstallprompt",event=>{
+ event.preventDefault();
+ installPrompt=event;
+ document.getElementById("installBtn").style.display="block";
+});
+
+document.getElementById("installBtn").addEventListener("click",async()=>{
+ if(!installPrompt){
+  alert("Pour installer Explorer Deben, ouvre son site HTTPS dans Chrome puis utilise le menu Ajouter à l'écran d'accueil.");
+  return;
+ }
+ installPrompt.prompt();
+ await installPrompt.userChoice;
+ installPrompt=null;
+});
+
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+ navigator.serviceWorker.register("./sw.js").catch(console.error);
+}
+
+document.getElementById("query").addEventListener("keydown",e=>{
+ if(e.key==="Enter")searchVideos();
+});
+
+searchVideos("popular videos");
+</script>
+</body>
+  </html>
+  
